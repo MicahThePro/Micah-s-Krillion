@@ -4,15 +4,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker, { validateReference } from '../src/worker.mjs';
 import { DEMO } from '../src/demo.mjs';
+import { BANK, buildPuzzle } from '../src/bank.mjs';
 import { SITE } from '../src/config.mjs';
 import { documents, aiLinks } from '../src/docs.mjs';
-import { etDate, resetAt, normalize, matchAnswer, TIERS } from '../public/rules.mjs';
+import { etDate, resetAt, normalize, matchAnswer, TIERS, shareText } from '../public/rules.mjs';
 import { homePage } from '../src/html.mjs';
 
 function database(){
   const db=new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));
   db.exec(readFileSync(new URL('../migrations/0002_pause.sql',import.meta.url),'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0003_run_puzzle.sql',import.meta.url),'utf8'));
   const prepare=sql=>({
     bind(...args){
       const s=db.prepare(sql);
@@ -36,10 +38,15 @@ test('New York reset follows DST rather than device midnight',()=>{
 });
 test('answer matching normalizes accents, uses known aliases and avoids short fuzzy guesses',()=>{
   assert.equal(normalize('São Tomé & Príncipe'),'saotomeandprincipe');
-  assert.equal(matchAnswer('mashed',DEMO.prompts[0].answers).answer,'Mashed potatoes');
-  assert.equal(matchAnswer('Yttrum',DEMO.prompts[3].answers).correction,true);
-  assert.equal(matchAnswer('xyz',DEMO.prompts[3].answers),null);
-  assert.equal(matchAnswer('zzzzzzzzzz',DEMO.prompts[0].answers),null);
+  const planets=BANK.find(prompt=>prompt.id==='planets').answers;
+  assert.equal(matchAnswer('mars',planets).answer,'Mars');
+  assert.equal(matchAnswer('Jupitor',planets).correction,true);
+  assert.equal(matchAnswer('xyz',planets),null);
+  assert.equal(matchAnswer('zzzzzzzzzz',planets),null);
+  assert.notDeepEqual(buildPuzzle('2026-12-18').prompts.map(prompt=>prompt.id),buildPuzzle('2026-12-19').prompts.map(prompt=>prompt.id));
+  assert.ok(BANK.every(prompt=>prompt.answers.length>=5));
+  assert.ok(BANK.find(prompt=>prompt.id==='states').answers.length>=50);
+  assert.equal(/\p{Extended_Pictographic}/u.test(shareText(157,[{tier:'rare',score:60}])),false);
 });
 test('reference import validates date, question identity and tier whitelist',()=>{
   const date='2026-10-17';const today={date,dayNumber:94,prompts:DEMO.prompts.map(({id,text})=>({id,text}))},reveal={date,prompts:structuredClone(DEMO.prompts)};
@@ -49,10 +56,13 @@ test('reference import validates date, question identity and tier whitelist',()=
 });
 test('seven rounds are scored on server; retries cannot duplicate points; other browsers cannot read the run',async()=>{
   const s=service();let{body:game}=await s.call('/api/start',{});const id=game.runId;
-  const correction=await s.call('/api/answer',{runId:id,round:0,answer:'mashed'});assert.equal(correction.body.correction,'Mashed potatoes');
+  const puzzle=buildPuzzle(etDate());
+  const first=puzzle.prompts[0].answers.find(answer=>answer.answer.length>=8).answer;
+  const typo=first.slice(0,-1)+(first.endsWith('x')?'y':'x');
+  const correction=await s.call('/api/answer',{runId:id,round:0,answer:typo});assert.equal(correction.body.correction,first);
   const rejected=await s.call('/api/answer',{runId:id,round:0,answer:'zzzzzzzzzz'});assert.equal(rejected.body.rejected,true);
   for(let i=0;i<7;i++){
-    const answer=DEMO.prompts[i].answers.find(a=>a.tier==='krillion').answer;
+    const answer=puzzle.prompts[i].answers.find(a=>a.tier==='krillion').answer;
     const result=await s.call('/api/answer',{runId:id,round:i,answer,confirm:true,score:99999});assert.equal(result.status,200);assert.equal(result.body.result.score,TIERS.krillion.score);game=result.body.state;
     const duplicate=await s.call('/api/answer',{runId:id,round:i,answer});assert.equal(duplicate.body.alreadyScored,true);assert.equal(duplicate.body.state.results.length,i+1);
     if(i<6){const n=await s.call('/api/next',{runId:id});assert.equal(n.body.round,i+1);}
