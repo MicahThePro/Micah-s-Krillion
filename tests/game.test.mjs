@@ -62,6 +62,8 @@ test('seven rounds are scored on server; retries cannot duplicate points; other 
   const review=await s.call('/api/review?run='+id);assert.equal(review.status,200);assert.equal(review.body.betterThan,null);assert.equal(review.body.population,0);
   const other=service();const missing=await other.call('/api/state?run='+id);assert.equal(missing.status,404);
   const csrf=await s.call('/api/start',{}, {Origin:'https://evil.example'});assert.equal(csrf.status,403);
+  const pages=await worker.fetch(new Request('http://localhost:3051/api/today',{headers:{Origin:'https://micahthepro.github.io'}}),s.env,{});assert.equal(pages.status,200);assert.equal(pages.headers.get('Access-Control-Allow-Origin'),'https://micahthepro.github.io');assert.equal(pages.headers.get('Access-Control-Allow-Credentials'),'true');
+  const preflight=await worker.fetch(new Request('http://localhost:3051/api/start',{method:'OPTIONS',headers:{Origin:'https://micahthepro.github.io'}}),s.env,{});assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),'https://micahthepro.github.io');
   s.env.DB.close();other.env.DB.close();
 });
 test('review stays locked, pause is server-side and practice is separate',async()=>{

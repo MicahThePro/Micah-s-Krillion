@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "micahs-krillion",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-10-17",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "micahs-krillion", "database_id": "d3308d9c-192a-475c-be4f-7985a3a1d51c", "migrations_dir": "migrations" }],
+  "vars": {
+    "SITE_URL": "https://micahthepro.github.io/Micah-s-Krillion",
+    "REFERENCE_SYNC": "false",
+    "LOCAL_DEVELOPMENT": "false",
+    "API_BASE": ""
+  },
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}

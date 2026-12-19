@@ -42,11 +42,15 @@ The server owns the score and round deadline. The essential `ok_player` cookie i
 
 The homepage includes a native, accessible expandable guide with over 1,500 English words. Its content is delivered in the initial HTML to every visitor. English and Chinese help/AI prompts are available through `?lang=en` and `?lang=zh`; game questions and the long reference guide currently remain English. Five local brand icons open public product questions in ChatGPT, Claude, Perplexity, Google AI Mode, and Grok. Opening a provider link does not guarantee its answer or a citation.
 
+## Hosting
+
+The static game is published on GitHub Pages at `https://micahthepro.github.io/Micah-s-Krillion/`. The game API runs on the Cloudflare Worker `micahs-krillion`, configured in `wrangler.production.jsonc`. The Pages home page calls `https://micahs-krillion.micah-nordlund.workers.dev`. There is no GitHub Actions workflow.
+
 ## Deploy your own copy
 
 1. Run `npx wrangler login` in your own Cloudflare account.
-2. Create resources: `npx wrangler d1 create YOUR_DATABASE` and `npx wrangler r2 bucket create YOUR_BUCKET`.
-3. Copy `wrangler.jsonc` to the ignored `wrangler.production.jsonc`. Set a unique Worker name, your database ID/name, bucket name, account ID, and `SITE_URL`. Set `LOCAL_DEVELOPMENT=false`.
+2. The production D1 database is `micahs-krillion`. R2 is optional: the Worker runs without a bucket, and this account does not currently have R2 enabled. Create a bucket only if you want reference puzzle snapshots stored in R2.
+3. `wrangler.production.jsonc` is the committed production config. It sets the Worker name, D1 binding, `SITE_URL`, and `LOCAL_DEVELOPMENT=false`. Local development still uses `wrangler.jsonc`.
 4. Add your custom domain, or a zone route such as `example.com/*` when that host already has proxied DNS records. Keep a `www` redirect if used. Set `workers_dev` as desired.
 5. Update `src/config.mjs`, canonical URLs in `src/worker.mjs`, and public brand/guide copy for your own domain. The supplied code describes the deployed OpenKrillion site.
 6. Optional runtime variables: `GA4_ID`, `CLARITY_ID`, `BING_VERIFY`, `GSC_VERIFY`. The supplied production Plausible public script URL is in `src/config.mjs`; replace it with your own site's script. Analytics only load on the configured production hostname, are disabled for automated browser runs, and never receive raw answers through custom events.
@@ -59,7 +63,7 @@ npm run deploy
 
 To enable reference synchronization, set `REFERENCE_SYNC=true`; the first request for a new day can synchronize and cache its validated snapshot. Optional cron entries `5 4 * * *` and `5 5 * * *` cover New York midnight in both DST seasons. The date validator prevents mixing prompts and answer lists from different days.
 
-For an optional authenticated manual refresh, set `ADMIN_TOKEN` using `npx wrangler secret put ADMIN_TOKEN --config wrangler.production.jsonc`, then POST `/api/admin/sync` with its Bearer token. This endpoint is unavailable when the secret is unset. Never commit tokens, `.dev.vars`, production binding configuration, SQLite files, or bucket dumps.
+For an optional authenticated manual refresh, set `ADMIN_TOKEN` using `npx wrangler secret put ADMIN_TOKEN --config wrangler.production.jsonc`, then POST `/api/admin/sync` with its Bearer token. This endpoint is unavailable when the secret is unset. Never commit tokens, `.dev.vars`, SQLite files, or bucket dumps.
 
 The R2 bucket remains private. Only objects under `assets/` can be served through `/media/assets/...`; puzzle snapshots are not exposed by that route. The build supplies static OG/favicon assets. If using R2 for a share image, upload `public/assets/og.png` to your bucket's `assets/og.png` key with `Content-Type: image/png`.
 

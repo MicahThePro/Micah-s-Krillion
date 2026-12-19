@@ -8,6 +8,20 @@ const cache = new Map();
 const json = (data, status = 200, extra = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...extra } });
 const fail = (message, status = 400) => json({ error: message }, status);
 const playerId = request => request.headers.get('Cookie')?.match(/(?:^|;\s*)ok_player=([a-f0-9-]{36})/)?.[1];
+const PAGES_ORIGIN = 'https://micahthepro.github.io';
+function allowedOrigin(origin, url) {
+  if (!origin) return false;
+  if (origin === url.origin || origin === PAGES_ORIGIN) return true;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+  } catch { return false; }
+}
+function corsHeaders(request, url) {
+  const origin = request.headers.get('Origin');
+  if (!allowedOrigin(origin, url)) return {};
+  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' };
+}
 function headers(response, additional = {}) {
   const h = new Headers(response.headers);
   for (const [k, v] of Object.entries({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'SAMEORIGIN', ...additional })) h.set(k, v);
@@ -85,7 +99,7 @@ async function api(request, env, url) {
     return json({ prompts: puzzle.prompts.map(p => ({ ...p, answers: p.answers.map(a => ({ ...a, score: TIERS[a.tier].score })).sort((a,b) => b.score - a.score || a.answer.localeCompare(b.answer)) })), population: others.length, betterThan: others.length >= 5 ? Math.round(others.filter(p => p.score < own.score).length / others.length * 100) : null, dist });
   }
   if (request.method !== 'POST') return fail('Unknown endpoint.', 404);
-  if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return fail('Cross-origin requests are not accepted.', 403);
+  if (request.headers.get('Origin') && !allowedOrigin(request.headers.get('Origin'), url)) return fail('Cross-origin requests are not accepted.', 403);
   if (Number(request.headers.get('Content-Length') || 0) > 8000) return fail('Request is too large.', 413);
   if (!await limit(env, request, player)) return fail('Too many requests. Take a breath and try again.', 429);
   let data; try { const raw = await request.text(); if (raw.length > 8000) return fail('Request is too large.', 413); data = JSON.parse(raw); } catch { return fail('Invalid request.'); }
@@ -99,7 +113,9 @@ async function api(request, env, url) {
       await env.DB.prepare('INSERT OR IGNORE INTO runs(id,player,date,mode,round_start,created_at) VALUES(?,?,?,?,?,?)').bind(rid, id, date, mode, Date.now() + PREVIEW_MS, Date.now()).run();
       run = mode === 'daily' ? await env.DB.prepare("SELECT * FROM runs WHERE player=? AND date=? AND mode='daily'").bind(id,date).first() : await ownRun(env,rid,id);
     }
-    return json(await state(env, run), 200, { 'Set-Cookie': `ok_player=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${url.protocol === 'https:' ? '; Secure' : ''}` });
+    const origin = request.headers.get('Origin');
+    const crossSite = !!(origin && origin !== url.origin);
+    return json(await state(env, run), 200, { 'Set-Cookie': `ok_player=${id}; Path=/; HttpOnly; SameSite=${crossSite ? 'None' : 'Lax'}; Max-Age=31536000${url.protocol === 'https:' || crossSite ? '; Secure' : ''}` });
   }
   if (path === '/api/pause') {
     const run = await ownRun(env,data.runId,player);
@@ -163,7 +179,10 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.hostname === 'www.openkrillion.com') { url.hostname='openkrillion.com'; return Response.redirect(url.href,301); }
-      if (url.pathname.startsWith('/api/')) return headers(await api(request,env,url));
+      if (url.pathname.startsWith('/api/')) {
+        if (request.method === 'OPTIONS') return headers(new Response(null, { status: 204 }), corsHeaders(request, url));
+        return headers(await api(request, env, url), corsHeaders(request, url));
+      }
       if (!['GET','HEAD'].includes(request.method)) return headers(fail('Method not allowed.',405));
       const docs = documents();
       if (docs[url.pathname]) return headers(new Response(request.method==='HEAD'?null:docs[url.pathname],{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-cache'}}));
@@ -181,6 +200,7 @@ export default {
         const h=new Headers({'Cache-Control':'public, max-age=86400'});object.writeHttpMetadata(h);h.set('ETag',object.httpEtag);
         return headers(new Response(request.method==='HEAD'?null:object.body,{headers:h}));
       }
+      if (!env.ASSETS) return headers(fail('Not found.', 404));
       const asset = await env.ASSETS.fetch(request);
       return headers(asset, asset.ok ? { 'Cache-Control': url.pathname.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'public, max-age=300' } : {});
     } catch (e) { console.error('Request failed:',e.message); return headers(fail('The signal is temporarily lost. Please retry.',503)); }
