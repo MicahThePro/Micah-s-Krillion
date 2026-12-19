@@ -40,12 +40,18 @@ test('answer matching normalizes accents, uses known aliases and avoids short fu
   assert.equal(normalize('São Tomé & Príncipe'),'saotomeandprincipe');
   const planets=BANK.find(prompt=>prompt.id==='planets').answers;
   assert.equal(matchAnswer('mars',planets).answer,'Mars');
+  const languages=BANK.find(prompt=>prompt.id==='languages').answers;
+  assert.equal(matchAnswer('C++',languages).answer,'C++');
+  assert.equal(matchAnswer('C#',languages).answer,'C#');
+  assert.equal(matchAnswer('C',languages).answer,'C');
   assert.equal(matchAnswer('Jupitor',planets).correction,true);
   assert.equal(matchAnswer('xyz',planets),null);
   assert.equal(matchAnswer('zzzzzzzzzz',planets),null);
   assert.notDeepEqual(buildPuzzle('2026-12-18').prompts.map(prompt=>prompt.id),buildPuzzle('2026-12-19').prompts.map(prompt=>prompt.id));
   assert.ok(BANK.every(prompt=>prompt.answers.length>=5));
   assert.ok(BANK.find(prompt=>prompt.id==='states').answers.length>=50);
+  assert.ok(BANK.filter(prompt=>!['planets','months','weekdays','chess','continents','oceans','states'].includes(prompt.id)).every(prompt=>prompt.answers.length>=35));
+  assert.equal(BANK.find(prompt=>prompt.id==='weather').answers.some(answer=>answer.answer==='Rainbow'),false);
   assert.equal(/\p{Extended_Pictographic}/u.test(shareText(157,[{tier:'rare',score:60}])),false);
 });
 test('reference import validates date, question identity and tier whitelist',()=>{
@@ -102,7 +108,7 @@ test('five AI destinations share one localized prompt, canonical docs and native
   for(const lang of SITE.languages){const links=aiLinks(lang);assert.equal(links.length,5);const q=links.map(a=>new URL(a.href).searchParams.get('q'));assert.equal(new Set(q).size,1);assert.ok(q[0].includes(SITE.origin+'/llms-full.txt'));assert.ok(q[0].includes(lang==='zh'?'用中文回答':'answer in English'));assert.equal(new URL(links.find(a=>a.name==='Google AI Mode').href).searchParams.get('udm'),'50');const html=homePage(lang);assert.ok(html.includes('noopener noreferrer nofollow'));assert.ok(html.includes('original-footer'));assert.ok(html.includes('AI &amp; Agent Docs'));}
 });
 test('SSR SEO exposes an expandable guide, correct canonical and no crawler-specific cloaking',()=>{
-  const html=homePage();assert.ok(html.includes(`<h1 aria-label="Micah's Krillion"`));assert.ok(html.includes("Micah's Krillion"));assert.ok(html.includes('This is a clone of OpenKrillion.'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://openkrillion.com/assets/og.png'));
+  const html=homePage();assert.ok(html.includes(`<h1 aria-label="Micah's Krillion"`));assert.ok(html.includes("Micah's Krillion"));assert.ok(html.includes('This is a clone of OpenKrillion.'));assert.ok(html.includes("<h2>My Micah's Krillion</h2>"));assert.ok(html.includes("MICAH'S KRILLION · THE DIVER"));assert.ok(!html.includes('<h2>My OpenKrillion</h2>'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://openkrillion.com/assets/og.png'));
   const text=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' '),words=text.match(/[A-Za-z]+(?:[’'-][A-Za-z]+)*/g),density=words.filter(w=>w.toLowerCase()==='krillion').length/words.length;
   assert.ok(words.length>1500);assert.ok(density>.03);assert.ok(!html.includes('googlebot'));
 });
