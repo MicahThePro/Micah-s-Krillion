@@ -38,13 +38,37 @@ export function distance(a, b, limit = Infinity) {
   }
   return row[b.length];
 }
+const IRREGULAR_PLURALS = { mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', men: 'man', women: 'woman', children: 'child', people: 'person', oxen: 'ox', knives: 'knife', wives: 'wife', lives: 'life', leaves: 'leaf', wolves: 'wolf', shelves: 'shelf' };
+function singularForms(key) {
+  const forms = [];
+  if (IRREGULAR_PLURALS[key]) forms.push(IRREGULAR_PLURALS[key]);
+  if (key.endsWith('ies') && key.length > 4) forms.push(key.slice(0, -3) + 'y');
+  if (key.endsWith('ves') && key.length > 4) forms.push(key.slice(0, -3) + 'f', key.slice(0, -3) + 'fe');
+  if (/(?:s|x|z|ch|sh)es$/.test(key) && key.length > 4) forms.push(key.slice(0, -2));
+  if (key.endsWith('s') && !key.endsWith('ss') && key.length > 3) forms.push(key.slice(0, -1));
+  return forms;
+}
+function answerKeys(input) {
+  const raw = String(input).trim();
+  const bases = [raw];
+  const stripped = raw.replace(/^(?:a|an|the)\s+/i, '');
+  if (stripped && stripped !== raw) bases.push(stripped);
+  const keys = [];
+  for (const base of bases) {
+    const key = normalize(base);
+    if (!key) continue;
+    keys.push(key, ...singularForms(key));
+  }
+  return [...new Set(keys)];
+}
 export function matchAnswer(input, answers) {
-  const key = normalize(input);
-  if (!key || key.length > 256) return null;
+  const keys = answerKeys(input);
+  if (!keys.length || keys[0].length > 256) return null;
   const entries = answers.flatMap(a => [a.answer, ...(a.aliases || [])].map(word => ({ word, a, key: normalize(word) })));
-  const exact = entries.find(e => e.key === key);
-  // An alias or alternate spelling is a real answer, not a silent rewrite of what was typed.
+  const exact = keys.map(key => entries.find(e => e.key === key)).find(Boolean);
+  // An alias, a leading article, or a regular plural is a real answer, not a silent rewrite of what was typed.
   if (exact) return { ...exact.a, correction: false };
+  const key = keys[0];
   const allowance = key.length < 5 ? 0 : key.length < 8 ? 1 : 2;
   const candidates = entries.map(e => ({ ...e, d: distance(key, e.key, allowance) })).filter(e => e.d <= allowance).sort((a, b) => a.d - b.d);
   if (candidates.length && (!candidates[1] || candidates[0].d < candidates[1].d || candidates[0].a.answer === candidates[1].a.answer)) return { ...candidates[0].a, correction: true };
