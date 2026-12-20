@@ -59,6 +59,17 @@ async function puzzleFor(env, date) {
   cache.set(date, puzzle);
   return puzzle;
 }
+async function recentPromptIds(env, player, date) {
+  if (!player) return [];
+  const rows = (await env.DB.prepare('SELECT puzzle FROM runs WHERE player=? AND date=? AND puzzle IS NOT NULL ORDER BY created_at ASC').bind(player, date).all()).results || [];
+  const ids = [];
+  for (const row of rows) {
+    try {
+      for (const prompt of JSON.parse(row.puzzle).prompts || []) if (prompt?.id) ids.push(prompt.id);
+    } catch {}
+  }
+  return ids;
+}
 async function puzzleForRun(env, run) {
   if (run.puzzle) {
     const stored = JSON.parse(run.puzzle);
@@ -120,7 +131,7 @@ async function api(request, env, url) {
     let run = mode === 'daily' ? await env.DB.prepare("SELECT * FROM runs WHERE player=? AND date=? AND mode='daily'").bind(id, date).first() : null;
     if (!run) {
       const rid = crypto.randomUUID();
-      const puzzle = mode === 'practice' ? buildPuzzle(date, `practice:${rid}`) : daily;
+      const puzzle = mode === 'practice' ? buildPuzzle(date, `practice:${rid}`, await recentPromptIds(env, id, date)) : daily;
       await env.DB.prepare('INSERT OR IGNORE INTO runs(id,player,date,mode,round_start,created_at,puzzle) VALUES(?,?,?,?,?,?,?)').bind(rid, id, date, mode, Date.now() + PREVIEW_MS, Date.now(), JSON.stringify(puzzle)).run();
       run = mode === 'daily' ? await env.DB.prepare("SELECT * FROM runs WHERE player=? AND date=? AND mode='daily'").bind(id,date).first() : await ownRun(env,rid,id);
     } else if (!run.puzzle) {

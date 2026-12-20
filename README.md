@@ -25,7 +25,7 @@ Open `http://localhost:3051`. Wrangler runs a local Worker and a SQLite-backed D
 
 GitHub Pages serves the static game from this repository. The Pages pages call the Worker at `https://micahs-krillion.micah-nordlund.workers.dev`. Production Worker settings live in `wrangler.production.jsonc`, including the D1 database `micahs-krillion`.
 
-Daily prompts and accepted answers come from the local bank in `src/bank.mjs`. This deployment does not use R2. This repository has no GitHub Actions workflow.
+Daily prompts and accepted answers come from the local bank in `src/bank.mjs`. The bank has dozens of prompts. Each dive draws 7 different prompts, and unlimited dives skip prompts this browser already saw that day when enough unused prompts remain. Open answer lists are large and include common aliases, but they are not a claim that every conceivable answer is present. This deployment does not use R2. This repository has no GitHub Actions workflow.
 
 To publish the Worker after a local check:
 

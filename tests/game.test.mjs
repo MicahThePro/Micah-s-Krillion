@@ -48,9 +48,23 @@ test('answer matching normalizes accents, uses known aliases and avoids short fu
   assert.equal(matchAnswer('xyz',planets),null);
   assert.equal(matchAnswer('zzzzzzzzzz',planets),null);
   assert.notDeepEqual(buildPuzzle('2026-12-18').prompts.map(prompt=>prompt.id),buildPuzzle('2026-12-19').prompts.map(prompt=>prompt.id));
+  assert.ok(BANK.length>=60);
+  assert.equal(new Set(BANK.map(prompt=>prompt.id)).size,BANK.length);
   assert.ok(BANK.every(prompt=>prompt.answers.length>=5));
   assert.ok(BANK.find(prompt=>prompt.id==='states').answers.length>=50);
-  assert.ok(BANK.filter(prompt=>!['planets','months','weekdays','chess','continents','oceans','states'].includes(prompt.id)).every(prompt=>prompt.answers.length>=35));
+  assert.ok(BANK.find(prompt=>prompt.id==='dogs').answers.length>=100);
+  assert.ok(BANK.find(prompt=>prompt.id==='zoo').answers.length>=150);
+  assert.ok(BANK.filter(prompt=>!['planets','months','weekdays','chess','continents','oceans','states','elements'].includes(prompt.id)).every(prompt=>prompt.answers.length>=35));
+  const dive=buildPuzzle('2026-12-19');
+  assert.equal(new Set(dive.prompts.map(prompt=>prompt.id)).size,7);
+  const later=buildPuzzle('2026-12-19','practice:next',dive.prompts.map(prompt=>prompt.id));
+  assert.equal(later.prompts.some(prompt=>dive.prompts.some(other=>other.id===prompt.id)),false);
+  assert.notDeepEqual(buildPuzzle('2026-12-19','practice:a').prompts.map(prompt=>prompt.id),buildPuzzle('2026-12-19','practice:b').prompts.map(prompt=>prompt.id));
+  const dogs=BANK.find(prompt=>prompt.id==='dogs').answers;
+  assert.equal(matchAnswer('a Labrador',dogs).answer,'Labrador');
+  assert.equal(matchAnswer('a Labrador',dogs).correction,false);
+  assert.equal(matchAnswer('poodles',dogs).correction,false);
+  assert.equal(matchAnswer('not a real breed xyz',dogs),null);
   assert.equal(BANK.find(prompt=>prompt.id==='weather').answers.some(answer=>answer.answer==='Rainbow'),false);
   const board=BANK.find(prompt=>prompt.id==='board').answers;
   assert.equal(matchAnswer('Uno',board),null);
@@ -95,6 +109,12 @@ test('review stays locked, pause is server-side and practice is separate',async(
   const paused=await s.call('/api/pause',{runId:g.runId,paused:true});assert.ok(paused.body.pausedAt);
   const resumed=await s.call('/api/pause',{runId:g.runId,paused:false});assert.equal(resumed.body.pausedAt,null);assert.ok(resumed.body.roundStart>=g.roundStart);
   const practice=await s.call('/api/start',{practice:true});assert.notEqual(practice.body.runId,g.runId);assert.equal(practice.body.mode,'practice');
+  const again=await s.call('/api/start',{practice:true});
+  const third=await s.call('/api/start',{practice:true});
+  const texts=[g,practice.body,again.body,third.body].map(run=>run.prompts.map(prompt=>prompt.text));
+  for(const run of texts)assert.equal(new Set(run).size,7);
+  const seen=new Set(texts[0]);
+  for(const run of texts.slice(1)){assert.equal(run.some(text=>seen.has(text)),false);run.forEach(text=>seen.add(text));}
   s.env.DB.close();
 });
 test('expired server windows cannot score late answers or be revived by pausing',async()=>{
