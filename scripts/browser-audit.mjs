@@ -1,6 +1,17 @@
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { BANK } from '../src/bank.mjs';
+
+function promptFor(text) {
+  const prompt = BANK.find(item => item.text === text);
+  assert.ok(prompt, 'Prompt is missing from the local bank: ' + text);
+  return prompt;
+}
+function typoOf(answer) {
+  assert.ok(answer.length >= 5, 'Need a longer answer to preview a correction');
+  return answer.slice(0, -1) + (answer.endsWith('x') ? 'y' : 'x');
+}
 
 const base=process.argv[2]||'http://localhost:3051';
 const output=process.argv[3]||'output/playwright/audit';
@@ -25,22 +36,27 @@ try{
   await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='answering');
   await page.waitForTimeout(450);await page.screenshot({path:output+'/desktop-answer.png'});
   await page.locator('#answer').fill('zzzzzzzzzz');await page.locator('#answer').press('Enter');await page.waitForFunction(()=>document.getElementById('answer-status').textContent.includes('no echo'));
-  await page.locator('#answer').fill('mashed');await page.locator('#answer').press('Enter');await page.waitForFunction(()=>document.getElementById('answer-status').textContent.includes('corrects to'));assert.equal(await page.locator('#answer').inputValue(),'Mashed potatoes');
+  const firstPrompt=promptFor(JSON.parse(await page.evaluate(()=>window.render_game_to_text())).prompt);
+  const corrected=firstPrompt.answers.find(answer=>answer.answer.length>=5).answer;
+  await page.locator('#answer').fill(typoOf(corrected));await page.locator('#answer').press('Enter');await page.waitForFunction(()=>document.getElementById('answer-status').textContent.includes('corrects to'));assert.equal(await page.locator('#answer').inputValue(),corrected);
   await page.locator('#answer').press('Enter');await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='landed',{timeout:15000});
   await page.waitForTimeout(1000);await page.screenshot({path:output+'/desktop-landing.png'});
-  const answers=['Mara','Bob Pettit','Yttrium','Ghost station','France','Great Lakes Avengers'];
-  for(let i=0;i<answers.length;i++){
+  const answers=[];
+  for(let i=0;i<6;i++){
     await page.locator('#next-btn').click();await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='preview');
     if(local)await page.evaluate(()=>window.advanceTime(3100));else await page.waitForTimeout(3200);
     await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='answering');
-    if(i===0){await page.locator('#menu-btn').click();await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).paused);await page.waitForTimeout(120);await page.getByRole('button',{name:'Close menu',exact:true}).click();await page.waitForFunction(()=>!JSON.parse(window.render_game_to_text()).paused);}
-    if(i===5&&local){await page.locator('#answer').fill('');await page.evaluate(()=>window.advanceTime(26000));}else{await page.locator('#answer').fill(answers[i]);await page.locator('#answer').press('Enter');}
+    if(i===0){const before=JSON.parse(await page.evaluate(()=>window.render_game_to_text())).seconds;await page.locator('#menu-btn').click();await page.waitForTimeout(1200);assert.equal(JSON.parse(await page.evaluate(()=>window.render_game_to_text())).paused,false);await page.getByRole('button',{name:'Close menu',exact:true}).click();await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='answering');assert.ok(JSON.parse(await page.evaluate(()=>window.render_game_to_text())).seconds<=before);}
+    const prompt=promptFor(JSON.parse(await page.evaluate(()=>window.render_game_to_text())).prompt);
+    const choice=local&&i===5?null:prompt.answers.find(answer=>answer.tier===(local?'rare':'krillion'))||prompt.answers.at(-1);
+    answers.push(choice?.answer||'');
+    if(i===5&&local){await page.locator('#answer').fill('');await page.evaluate(()=>window.advanceTime(26000));}else{await page.locator('#answer').fill(choice.answer);await page.locator('#answer').press('Enter');}
     await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='landed',{timeout:20000});
   }
   await page.locator('#next-btn').click();await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='done',{timeout:20000});await page.waitForFunction(()=>!document.getElementById('distribution').textContent.includes('Sounding'));
   const state=await page.evaluate(()=>JSON.parse(window.render_game_to_text()));assert.equal(state.results.length,7);assert.ok(state.score>=300);assert.equal(state.results[6].score,local?0:100);assert.equal(state.sound.state,'running');
   await page.screenshot({path:output+'/desktop-results.png'});await page.locator('[data-review="3"]').click();assert.ok(await page.locator('.review-expanded').nth(3).isVisible());
-  await page.locator('#copy-result').click();assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).includes('OpenKrillion'));
+  await page.locator('#copy-result').click();const shared=await page.evaluate(()=>navigator.clipboard.readText());assert.ok(shared.includes("Micah's Krillion"));assert.ok(!shared.includes('https://'));
   await page.reload();await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).phase==='done');assert.equal(JSON.parse(await page.evaluate(()=>window.render_game_to_text())).score,state.score);report.push({desktop:'pass',game:state});
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,colorScheme:'light'});const mp=await mobile.newPage();mp.on('pageerror',e=>errors.push(e.message));
   await mp.goto(base+'/?test=1&lang=zh');await mp.waitForFunction(()=>window.render_game_to_text);await mp.evaluate(()=>document.fonts.ready);await mp.waitForFunction(()=>/DIVE #/.test(document.getElementById('day-number').textContent));await mp.screenshot({path:output+'/mobile-home.png'});
