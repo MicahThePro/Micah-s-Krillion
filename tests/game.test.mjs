@@ -52,7 +52,14 @@ test('answer matching normalizes accents, uses known aliases and avoids short fu
   assert.ok(BANK.find(prompt=>prompt.id==='states').answers.length>=50);
   assert.ok(BANK.filter(prompt=>!['planets','months','weekdays','chess','continents','oceans','states'].includes(prompt.id)).every(prompt=>prompt.answers.length>=35));
   assert.equal(BANK.find(prompt=>prompt.id==='weather').answers.some(answer=>answer.answer==='Rainbow'),false);
-  assert.equal(/\p{Extended_Pictographic}/u.test(shareText(157,[{tier:'rare',score:60}])),false);
+  const board=BANK.find(prompt=>prompt.id==='board').answers;
+  assert.equal(matchAnswer('Uno',board),null);
+  assert.equal(matchAnswer('Yahtzee',board),null);
+  assert.equal(matchAnswer('Chess',board).answer,'Chess');
+  assert.equal(board.length>=35,true);
+  assert.match(shareText(157,[{tier:'rare',score:60}]),/https:\/\/micahthepro\.github\.io\/Micah-s-Krillion\//);
+  assert.match(shareText(157,[{tier:'rare',score:60},{tier:null,score:0}]),/Micah's Krillion #157\n60\n\n/);
+  assert.match(shareText(157,[{tier:null,score:0}]),/⬛/);
 });
 test('reference import validates date, question identity and tier whitelist',()=>{
   const date='2026-10-17';const today={date,dayNumber:94,prompts:DEMO.prompts.map(({id,text})=>({id,text}))},reveal={date,prompts:structuredClone(DEMO.prompts)};
@@ -108,10 +115,10 @@ test('five AI destinations share one localized prompt, canonical docs and native
   for(const lang of SITE.languages){const links=aiLinks(lang);assert.equal(links.length,5);const q=links.map(a=>new URL(a.href).searchParams.get('q'));assert.equal(new Set(q).size,1);assert.ok(q[0].includes(SITE.origin+'/llms-full.txt'));assert.ok(q[0].includes(lang==='zh'?'用中文回答':'answer in English'));assert.equal(new URL(links.find(a=>a.name==='Google AI Mode').href).searchParams.get('udm'),'50');const html=homePage(lang);assert.ok(html.includes('noopener noreferrer nofollow'));assert.ok(html.includes('original-footer'));assert.ok(html.includes('AI &amp; Agent Docs'));}
 });
 test('SSR SEO exposes an expandable guide, correct canonical and no crawler-specific cloaking',()=>{
-  const html=homePage();assert.ok(html.includes(`<h1 aria-label="Micah's Krillion"`));assert.ok(html.includes("Micah's Krillion"));assert.ok(html.includes('This is a clone of OpenKrillion.'));assert.ok(html.includes("<h2>My Micah's Krillion</h2>"));assert.ok(html.includes("MICAH'S KRILLION · THE DIVER"));assert.ok(!html.includes('<h2>My OpenKrillion</h2>'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://openkrillion.com/assets/og.png'));
+  const html=homePage();assert.ok(html.includes(`<h1 aria-label="Micah's Krillion"`));assert.ok(html.includes("Micah's Krillion"));assert.ok(html.includes('This is a clone of OpenKrillion.'));assert.ok(html.includes("<h2>My Micah's Krillion</h2>"));assert.ok(html.includes("MICAH'S KRILLION · THE DIVER"));assert.ok(!html.includes('<h2>My OpenKrillion</h2>'));assert.ok(html.includes('<details id="guide"'));assert.ok(html.includes('https://micahthepro.github.io/Micah-s-Krillion/assets/og.png'));assert.ok(html.includes('This is a clone of OpenKrillion.'));assert.ok(!html.includes('play OpenKrillion'));assert.ok(html.includes("Is Micah's Krillion the official Krillion game?"));
   const text=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' '),words=text.match(/[A-Za-z]+(?:[’'-][A-Za-z]+)*/g),density=words.filter(w=>w.toLowerCase()==='krillion').length/words.length;
   assert.ok(words.length>1500);assert.ok(density>.03);assert.ok(!html.includes('googlebot'));
 });
 test('public docs GET and HEAD are readable UTF-8 and not SPA HTML',async()=>{
-  const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# OpenKrillion'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
+  const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith("# Micah's Krillion"));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
 });

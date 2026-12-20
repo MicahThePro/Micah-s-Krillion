@@ -1,8 +1,8 @@
-# OpenKrillion pricing
+# Micah's Krillion pricing
 
-Canonical: https://openkrillion.com/pricing.md
+Canonical: https://micahthepro.github.io/Micah-s-Krillion/pricing.md
 
-Current implemented daily and practice games: 0 USD. Free to play.
+Current implemented daily and unlimited games: 0 USD. Free to play.
 
 No checkout, subscription, credit balance, or paid unlock is implemented in this release.
 
@@ -10,5 +10,5 @@ The game has 7 prompts, 25 seconds per answer and a maximum of 700 points. Each 
 
 No payment is collected, so no payment refund workflow exists. External AI providers may have their own plans and policies. Third-party hosting costs are not player prices.
 
-Privacy: https://openkrillion.com/privacy
-Source: https://github.com/VulcanEon/openkrillion.com-service
+Privacy: https://micahthepro.github.io/Micah-s-Krillion/privacy
+Source: https://github.com/MicahThePro/Micah-s-Krillion

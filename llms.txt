@@ -1,26 +1,26 @@
-# OpenKrillion
+# Micah's Krillion
 
 > An independent open-source Krillion-inspired daily trivia game. Not affiliated with the original Krillion service.
 
-Canonical: https://openkrillion.com/
-Source code (MIT): https://github.com/VulcanEon/openkrillion.com-service
+Canonical: https://micahthepro.github.io/Micah-s-Krillion/
+Source code (MIT): https://github.com/MicahThePro/Micah-s-Krillion
 
 ## Play
 Seven open-answer prompts, a 3-second preview, and 25 seconds per answer. Prepared rarity tiers award 10, 15, 30, 60, 85 or 100 points. Seven answers can total 700 points and 7,000 metres.
 
 Choose Begin Descent, read the category, type an answer, press Enter or Dive, confirm a proposed correction if shown, then continue. After round seven, Surface opens the score report and accepted-answer review.
 
-Daily resets at midnight America/New_York. Practice is separate. Guest settings and history have a device-local copy; random browser identifiers and completed game records are held by this service. Comparisons use this site's players only.
+Daily resets at midnight America/New_York. Unlimited dives are separate and use the same seven-prompt clock. Guest settings and history have a device-local copy; random browser identifiers and completed game records are held by this service. Comparisons use this site's players only.
 
 ## Pages
-- [Play and expandable guide](https://openkrillion.com/)
-- [Chinese help and AI questions](https://openkrillion.com/?lang=zh)
-- [Privacy](https://openkrillion.com/privacy)
-- [About](https://openkrillion.com/about)
-- [Pricing](https://openkrillion.com/pricing.md)
-- [Capabilities](https://openkrillion.com/models.md)
-- [Full reference](https://openkrillion.com/llms-full.txt)
-- [Report a problem](https://github.com/VulcanEon/openkrillion.com-service/issues)
+- [Play and expandable guide](https://micahthepro.github.io/Micah-s-Krillion/)
+- [Chinese help and AI questions](https://micahthepro.github.io/Micah-s-Krillion/?lang=zh)
+- [Privacy](https://micahthepro.github.io/Micah-s-Krillion/privacy)
+- [About](https://micahthepro.github.io/Micah-s-Krillion/about)
+- [Pricing](https://micahthepro.github.io/Micah-s-Krillion/pricing.md)
+- [Capabilities](https://micahthepro.github.io/Micah-s-Krillion/models.md)
+- [Full reference](https://micahthepro.github.io/Micah-s-Krillion/llms-full.txt)
+- [Report a problem](https://github.com/MicahThePro/Micah-s-Krillion/issues)
 
 ## Limits
 No generative model, credits, payment flow, themed packs, user login or official affiliation. The public source ships an independently assembled local puzzle bank. R2 is not used.
